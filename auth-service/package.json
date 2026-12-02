@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest",
     "test:run": "vitest run",
-    "start": "tsx watch src/index.ts"
+    "start": "tsx watch src/index.ts",
+    "seed:admin": "tsx src/scripts/seedAdmin.ts"
   },
   "keywords": [],
   "author": "",
