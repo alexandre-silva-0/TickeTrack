@@ -1,10 +1,10 @@
 import {Response, CookieOptions} from "express";
 
-export const sessionDurantion = 24 * 60 * 60;
+export const sessionDurationInSeconds = 24 * 60 * 60;
 
 const options: CookieOptions = {
     httpOnly: true,
-    maxAge: sessionDurantion * 1000,
+    maxAge: sessionDurationInSeconds * 1000,
     sameSite: 'strict',
     path: '/',
     secure: process.env.NODE_ENV === 'development' ? false : true

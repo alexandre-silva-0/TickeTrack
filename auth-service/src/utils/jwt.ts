@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import {Role} from "../models/User.js";
-import {sessionDurantion} from "./cookie.js";
+import {sessionDurationInSeconds} from "./cookie.js";
 
 export const generateToken = (userId: number, role: Role): string => {
     const secret = process.env.JWT_SECRET
@@ -10,6 +10,6 @@ export const generateToken = (userId: number, role: Role): string => {
     }
 
     return jwt.sign({id: userId, role}, secret, {
-        expiresIn: sessionDurantion
+        expiresIn: sessionDurationInSeconds
     })
 }
