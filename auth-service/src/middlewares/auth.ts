@@ -1,8 +1,9 @@
-import { NextFunction, Response } from "express"
-import { IAuthRequest } from "../dtos/auth.dto.js"
+import {NextFunction, Response} from "express"
+import {IAuthRequest} from "../dtos/auth.dto.js"
 import jwt from 'jsonwebtoken'
-import { AppError } from "../errors/AppError.js"
-import { AUTH_COOKIE_NAME } from "../utils/cookie.js"
+import {AppError} from "../errors/AppError.js"
+import {AUTH_COOKIE_NAME} from "../utils/cookie.js"
+import {Role} from "../models/User.js";
 
 export const checkToken = (req: IAuthRequest, res: Response, next: NextFunction) => {
 
@@ -14,7 +15,7 @@ export const checkToken = (req: IAuthRequest, res: Response, next: NextFunction)
 
     try {
         const secret = process.env.JWT_SECRET as string
-        req.user = jwt.verify(token, secret) as { id: number; role: string }
+        req.user = jwt.verify(token, secret) as { id: number; role: Role }
 
     } catch (error) {
         throw new AppError("Sessão inválida ou expirada. Faça login novamente.", 401)

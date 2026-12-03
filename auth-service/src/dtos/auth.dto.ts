@@ -1,11 +1,12 @@
-import { Request } from "express";
+import {Request} from "express";
+import {Role} from '../models/User.js'
 
 //Interface to create user route
 export interface ICreateUserBody {
     name: string;
     email: string;
     password: string;
-    role: 'agent' | 'customer' | 'supervisor' | 'admin'
+    role: Role
 }
 
 //Interface to create a user
@@ -13,7 +14,7 @@ export interface ICreatedUserData {
     name: string;
     email: string;
     hashedPassword: string;
-    role: 'agent' | 'customer' | 'supervisor' | 'admin'
+    role: Role
 }
 
 //Interface to login route
@@ -26,12 +27,12 @@ export interface ILoginBody {
 export interface IAuthRequest extends Request {
     user?: {
         id: number;
-        role: string
+        role: Role
     }
 }
 
 //interface to check users info
 export interface IUpdateUserRole {
     id: number,
-    role: string,
+    role: Role,
 }

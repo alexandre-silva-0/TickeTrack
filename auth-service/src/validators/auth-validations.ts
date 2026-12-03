@@ -1,4 +1,5 @@
-import { body, ValidationChain } from "express-validator";
+import {body, ValidationChain} from "express-validator";
+import {ROLES} from "../models/User.js";
 
 export const createUserValidation: ValidationChain[] = [
     body("name")
@@ -9,16 +10,16 @@ export const createUserValidation: ValidationChain[] = [
         .isEmail().withMessage("Insira um e-mail válido."),
     body("role")
         .notEmpty().withMessage("O tipo de usuário é obrigatório.")
-        .isIn(['agent', 'customer', 'supervisor', 'admin']).withMessage('Tipo de usuário inválido, selecione um dos valores acima.'),
+        .isIn(ROLES).withMessage('Tipo de usuário inválido, selecione um dos valores acima.'),
     body("password")
         .notEmpty().withMessage("Insira uma senha.")
         .isString().withMessage('Valor inválido.')
-        .isLength({ min: 6 }).withMessage("A senha deve ter no mínimo 6 caracteres."),
+        .isLength({min: 6}).withMessage("A senha deve ter no mínimo 6 caracteres."),
     body("confirmPassword")
         .notEmpty().withMessage("Confirme a senha.")
         .isString().withMessage('Valor inválido.')
-        .custom((value, { req }) => {
-            const { password } = req.body
+        .custom((value, {req}) => {
+            const {password} = req.body
 
             if (value !== password) {
                 throw new Error("As senhas estão diferentes.")

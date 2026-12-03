@@ -1,4 +1,18 @@
-import { Table, Column, Model, HasMany, DataType, AllowNull, Unique, PrimaryKey, AutoIncrement, IsEmail } from 'sequelize-typescript'
+import {
+    Table,
+    Column,
+    Model,
+    HasMany,
+    DataType,
+    AllowNull,
+    Unique,
+    PrimaryKey,
+    AutoIncrement,
+    IsEmail
+} from 'sequelize-typescript'
+
+export const ROLES = ['agent', 'customer', 'supervisor', 'admin'] as const
+export type Role = typeof ROLES[number]
 
 @Table({
     tableName: 'user',
@@ -22,8 +36,8 @@ export class User extends Model {
     declare name: string;
 
     @AllowNull(false)
-    @Column(DataType.ENUM('agent', 'customer', 'supervisor', 'admin'))
-    declare role: 'agent' | 'customer' | 'supervisor' | 'admin'
+    @Column(DataType.ENUM(...ROLES))
+    declare role: Role
 
     @AllowNull(false)
     @Column(DataType.STRING)
