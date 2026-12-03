@@ -1,33 +1,33 @@
 // controllers/UserController.ts
-import { Request, Response } from "express";
+import {Request, Response} from "express";
 
 //utils
-import { clearCookie, createCookie } from "../utils/cookie.js";
-import { sendSuccess } from "../utils/responses.js";
+import {clearCookie, createCookie} from "../utils/cookie.js";
+import {sendSuccess} from "../utils/responses.js";
 
 //repositories
-import { getUserById, getAllUsers } from "../repositories/UserRepository.js";
+import {getUserById, getAllUsers} from "../repositories/UserRepository.js";
 
 //interfaces
-import { IAuthRequest, ICreateUserBody, ILoginBody } from "../dtos/auth.dto.js";
+import {IAuthRequest, ICreateUserBody, ILoginBody} from "../dtos/auth.dto.js";
 
 //RabbitMQ
-import { publishMessage } from "../config/rabbitmq.js";
+import {publishMessage} from "../config/rabbitmq.js";
 
 //services
-import { authenticate } from "../services/AuthService.js";
-import { createNewUser, updateRole } from "../services/UserService.js";
+import {authenticate} from "../services/AuthService.js";
+import {createNewUser, updateRole} from "../services/UserService.js";
 
 //errors
-import { AppError } from "../errors/AppError.js";
+import {AppError} from "../errors/AppError.js";
 
 export async function createUserByAdmin(req: Request<{}, {}, ICreateUserBody>, res: Response) {
-    const { user } = await createNewUser(req.body)
-    sendSuccess(res, { status: 201, data: user, msg: 'Usuário criado com sucesso.' })
+    const {user} = await createNewUser(req.body)
+    sendSuccess(res, {status: 201, data: user, msg: 'Usuário criado com sucesso.'})
 }
 
 export async function login(req: Request<{}, {}, ILoginBody>, res: Response) {
-    const { email, password } = req.body
+    const {email, password} = req.body
 
     const result = await authenticate(email, password)
     if (!result) {
@@ -35,12 +35,12 @@ export async function login(req: Request<{}, {}, ILoginBody>, res: Response) {
     }
 
     createCookie(res, result.token)
-    sendSuccess(res, { data: result.user, msg: "Login realizado com sucesso." })
+    sendSuccess(res, {data: result.user, msg: "Login realizado com sucesso."})
 }
 
 export function logout(_req: Request, res: Response) {
     clearCookie(res)
-    sendSuccess(res, { status: 204 })
+    sendSuccess(res, {status: 204})
 }
 
 export async function currentuser(req: IAuthRequest, res: Response) {
@@ -49,20 +49,20 @@ export async function currentuser(req: IAuthRequest, res: Response) {
         throw new AppError("Usuário não encontrado.", 404)
     }
 
-    sendSuccess(res, { data: user })
+    sendSuccess(res, {data: user})
 }
 
 export async function allUsers(_req: Request, res: Response) {
     const users = await getAllUsers()
-    sendSuccess(res, { data: users })
+    sendSuccess(res, {data: users})
 }
 
 export async function changeRole(req: IAuthRequest, res: Response) {
     const id = Number(req.params.id)
-    const { role } = req.body
+    const {role} = req.body
 
-    await updateRole({ id, role })
-    sendSuccess(res, { msg: "Papel do usuário atualizado com sucesso." })
+    await updateRole({id, role}, req.user!.id)
+    sendSuccess(res, {msg: "Papel do usuário atualizado com sucesso."})
 }
 
 export async function syncAllUsers(_req: Request, res: Response) {
@@ -77,5 +77,5 @@ export async function syncAllUsers(_req: Request, res: Response) {
         })
     }
 
-    sendSuccess(res, { msg: "Usuários sincronizados." })
+    sendSuccess(res, {msg: "Usuários sincronizados."})
 }
