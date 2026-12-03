@@ -124,10 +124,24 @@ describe("updateRole", () => {
         role: 'customer',
     } as unknown as User
 
+    // Id de quem faz a alteração: um admin diferente do usuário alterado
+    const requesterId = 10
+
+    it("lança AppError 403 quando o usuário tenta alterar o próprio papel", async () => {
+        await expect(updateRole({ id: 1, role: 'agent' }, 1)).rejects.toMatchObject({
+            statusCode: 403,
+            message: "Usuário administrador não pode alterar o próprio papel.",
+        });
+        // a regra vem antes de qualquer consulta ao banco
+        expect(getUserById).not.toHaveBeenCalled();
+        expect(updateUserRole).not.toHaveBeenCalled();
+        expect(publishMessage).not.toHaveBeenCalled();
+    });
+
     it("lança AppError 404 quando o usuário não existe", async () => {
         vi.mocked(getUserById).mockResolvedValue(null);
 
-        await expect(updateRole({ id: 99, role: 'agent' })).rejects.toMatchObject({
+        await expect(updateRole({ id: 99, role: 'agent' }, requesterId)).rejects.toMatchObject({
             statusCode: 404,
             message: "Usuário não encontrado.",
         });
@@ -138,7 +152,7 @@ describe("updateRole", () => {
     it("atualiza o papel do usuário", async () => {
         vi.mocked(getUserById).mockResolvedValue(existingUser);
 
-        await updateRole({ id: 1, role: 'agent' });
+        await updateRole({ id: 1, role: 'agent' }, requesterId);
 
         expect(getUserById).toHaveBeenCalledWith(1);
         expect(updateUserRole).toHaveBeenCalledWith({ id: 1, role: 'agent' });
@@ -147,7 +161,7 @@ describe("updateRole", () => {
     it("publica user_role_updated com o id e o papel novo", async () => {
         vi.mocked(getUserById).mockResolvedValue(existingUser);
 
-        await updateRole({ id: 1, role: 'agent' });
+        await updateRole({ id: 1, role: 'agent' }, requesterId);
 
         expect(publishMessage).toHaveBeenCalledWith('user_role_updated', { id: 1, role: 'agent' });
         expect(publishMessage).toHaveBeenCalledTimes(1);
@@ -157,7 +171,7 @@ describe("updateRole", () => {
         vi.mocked(getUserById).mockResolvedValue(existingUser);
         vi.mocked(updateUserRole).mockRejectedValue(new Error("Banco indisponível"));
 
-        await expect(updateRole({ id: 1, role: 'agent' })).rejects.toThrow("Banco indisponível");
+        await expect(updateRole({ id: 1, role: 'agent' }, requesterId)).rejects.toThrow("Banco indisponível");
         expect(publishMessage).not.toHaveBeenCalled();
     });
 

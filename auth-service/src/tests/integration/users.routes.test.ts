@@ -105,6 +105,20 @@ describe("POST /api/users", () => {
 });
 
 describe("PATCH /api/users/:id/role", () => {
+    it("responde 403 quando o admin tenta alterar o próprio papel", async () => {
+        // o adminCookie é do usuário de id 10
+        const res = await request(app)
+            .patch("/api/users/10/role")
+            .set("Cookie", adminCookie())
+            .send({ role: "agent" });
+
+        expect(res.status).toBe(403);
+        expect(res.body).toEqual({ error: "Usuário administrador não pode alterar o próprio papel." });
+        expect(getUserById).not.toHaveBeenCalled();
+        expect(updateUserRole).not.toHaveBeenCalled();
+        expect(publishMessage).not.toHaveBeenCalled();
+    });
+
     it("responde 404 quando o usuário não existe", async () => {
         vi.mocked(getUserById).mockResolvedValue(null);
 
