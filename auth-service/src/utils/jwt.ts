@@ -1,7 +1,6 @@
 import jwt from "jsonwebtoken";
 import {Role} from "../models/User.js";
 import {sessionDurationInSeconds} from "./cookie.js";
-import {IAuthRequest} from "../dtos/auth.dto.js";
 
 const secret = process.env.JWT_SECRET
 

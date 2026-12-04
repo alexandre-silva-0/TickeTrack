@@ -4,23 +4,17 @@ let channel: amqp.Channel //variavel para guardar o canal aberto e nao precisarm
 let connection: Awaited<ReturnType<typeof amqp.connect>> | undefined
 
 export const connectRabbitMQ = async (): Promise<void> => {
-    try {
-        const amqpServer = process.env.RABBITMQ_URL
+    const amqpServer = process.env.RABBITMQ_URL
 
-        if (!amqpServer) throw new Error("URL do RabbitMQ não está definida no .env")
+    if (!amqpServer) throw new Error("URL do RabbitMQ não está definida no .env")
 
-        //1. Conecta fisicamente ao container do RabbitMQ no home server
-        connection = await amqp.connect(amqpServer)
+    //1. Conecta fisicamente ao container do RabbitMQ no home server
+    connection = await amqp.connect(amqpServer)
 
-        //2. Abre um canal (as mensagens navegam por dentro)
-        channel = await connection.createChannel()
+    //2. Abre um canal (as mensagens navegam por dentro)
+    channel = await connection.createChannel()
 
-        console.log("Conectado ao RabbitMQ com sucesso!")
-
-    } catch (error) {
-        console.error("Erro ao conectar no RabbitMQ: ", error)
-        throw new Error("Não foi possível conectar ao RabbitMQ", {cause: error})
-    }
+    console.log("Conectado ao RabbitMQ com sucesso!")
 }
 
 //Função que o controller vai chamar para disparar o evento
