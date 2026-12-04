@@ -2,9 +2,17 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import request from "supertest";
 
 import { app } from "../../app.js";
-import { getUserByEmail, getUserById, getAllUsers, updateUserRole } from "../../repositories/UserRepository.js";
+import {
+    getUserByEmail,
+    getUserById,
+    getAllUsers,
+    updateUserRole,
+    getUserWithPasswordById,
+    updateUserPassword,
+} from "../../repositories/UserRepository.js";
 import { publishMessage } from "../../config/rabbitmq.js";
-import { authCookie } from "../helpers/auth.js";
+import { createHashedPassword } from "../../utils/bcrypt.js";
+import { authCookie, tokenFromSetCookie } from "../helpers/auth.js";
 import type { User } from "../../models/User.js";
 
 // Banco e RabbitMQ simulados; o resto da aplicação é real
@@ -13,6 +21,17 @@ vi.mock("../../config/rabbitmq.js");
 
 // Como o getUserById devolve: sem o hash
 const ana = { id: 1, name: "Ana", email: "ana@empresa.com", role: "agent" } as unknown as User;
+
+// Como o getUserWithPasswordById devolve: com o hash real da senha temporária.
+// O await fica no topo do arquivo porque o callback do describe não é assíncrono.
+const userWithPassword = {
+    id: 1,
+    name: "Ana",
+    email: "ana@empresa.com",
+    role: "agent",
+    hashedPassword: await createHashedPassword("senha-temporaria"),
+    mustChangePassword: true,
+} as unknown as User;
 
 const adminCookie = () => authCookie(10, "admin");
 const customerCookie = () => authCookie(20, "customer");
@@ -155,5 +174,135 @@ describe("PATCH /api/users/:id/role", () => {
         expect(res.body).toEqual({ msg: "Papel do usuário atualizado com sucesso." });
         expect(updateUserRole).toHaveBeenCalledWith({ id: 1, role: "supervisor" });
         expect(publishMessage).toHaveBeenCalledWith("user_role_updated", { id: 1, role: "supervisor" });
+    });
+});
+
+describe("troca de senha obrigatória", () => {
+    // Usuário recém-criado: o token diz que ele ainda precisa trocar a senha
+    const pendingCookie = () => authCookie(1, "agent", true);
+
+    it("bloqueia as rotas protegidas com 403", async () => {
+        const res = await request(app).get("/api/users/me").set("Cookie", pendingCookie());
+
+        expect(res.status).toBe(403);
+        expect(res.body).toEqual({ error: "Você deve trocar sua senha antes de continuar." });
+        expect(getUserById).not.toHaveBeenCalled();
+    });
+
+    it("bloqueia também o admin, antes da checagem de permissão", async () => {
+        const res = await request(app).get("/api/users").set("Cookie", authCookie(10, "admin", true));
+
+        expect(res.status).toBe(403);
+        expect(res.body).toEqual({ error: "Você deve trocar sua senha antes de continuar." });
+        expect(getAllUsers).not.toHaveBeenCalled();
+    });
+
+    it("deixa o logout funcionar", async () => {
+        const res = await request(app).post("/api/auth/logout").set("Cookie", pendingCookie());
+
+        expect(res.status).toBe(204);
+    });
+});
+
+describe("PATCH /api/users/me/password", () => {
+    const body = {
+        currentPassword: "senha-temporaria",
+        password: "minha-senha-nova",
+        confirmPassword: "minha-senha-nova",
+    };
+
+    const pendingCookie = () => authCookie(1, "agent", true);
+
+    it("responde 401 sem o cookie de autenticação", async () => {
+        const res = await request(app).patch("/api/users/me/password").send(body);
+
+        expect(res.status).toBe(401);
+        expect(updateUserPassword).not.toHaveBeenCalled();
+    });
+
+    it("troca a senha mesmo com a troca pendente e emite um cookie liberado", async () => {
+        vi.mocked(getUserWithPasswordById).mockResolvedValue(userWithPassword);
+
+        const res = await request(app).patch("/api/users/me/password").set("Cookie", pendingCookie()).send(body);
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ msg: "Senha atualizada com sucesso." });
+
+        // Grava um hash, nunca a senha nova em texto
+        expect(updateUserPassword).toHaveBeenCalledWith({ hashedPassword: expect.any(String), userId: 1 });
+        const { hashedPassword } = vi.mocked(updateUserPassword).mock.calls[0]![0];
+        expect(hashedPassword).not.toBe("minha-senha-nova");
+
+        // O cookie novo já não exige a troca
+        expect(tokenFromSetCookie(res.headers["set-cookie"])).toMatchObject({ id: 1, mustChangePassword: false });
+    });
+
+    it("com o cookie novo, as rotas protegidas voltam a responder", async () => {
+        vi.mocked(getUserWithPasswordById).mockResolvedValue(userWithPassword);
+        vi.mocked(getUserById).mockResolvedValue(ana);
+
+        const change = await request(app).patch("/api/users/me/password").set("Cookie", pendingCookie()).send(body);
+        const newCookie = String(change.headers["set-cookie"]).split(";")[0]!;
+
+        const res = await request(app).get("/api/users/me").set("Cookie", newCookie);
+
+        expect(res.status).toBe(200);
+    });
+
+    it("responde 422 quando a senha atual está errada, sem gravar nada", async () => {
+        vi.mocked(getUserWithPasswordById).mockResolvedValue(userWithPassword);
+
+        const res = await request(app)
+            .patch("/api/users/me/password")
+            .set("Cookie", pendingCookie())
+            .send({ ...body, currentPassword: "senha-errada" });
+
+        // 422 e não 401: o usuário está autenticado, só errou um campo
+        expect(res.status).toBe(422);
+        expect(res.body).toEqual({ error: "A senha atual informada está incorreta." });
+        expect(updateUserPassword).not.toHaveBeenCalled();
+        expect(res.headers["set-cookie"]).toBeUndefined();
+    });
+
+    it("responde 422 quando a nova senha é igual à atual", async () => {
+        const res = await request(app)
+            .patch("/api/users/me/password")
+            .set("Cookie", pendingCookie())
+            .send({ currentPassword: "senha-temporaria", password: "senha-temporaria", confirmPassword: "senha-temporaria" });
+
+        expect(res.status).toBe(422);
+        expect(getUserWithPasswordById).not.toHaveBeenCalled();
+        expect(updateUserPassword).not.toHaveBeenCalled();
+    });
+
+    it("responde 422 quando a nova senha tem menos de 6 caracteres", async () => {
+        const res = await request(app)
+            .patch("/api/users/me/password")
+            .set("Cookie", pendingCookie())
+            .send({ currentPassword: "senha-temporaria", password: "123", confirmPassword: "123" });
+
+        expect(res.status).toBe(422);
+        expect(res.body.details).toContain("A senha deve ter no mínimo 6 caracteres.");
+        expect(getUserWithPasswordById).not.toHaveBeenCalled();
+    });
+
+    it("responde 422 quando a confirmação não confere", async () => {
+        const res = await request(app)
+            .patch("/api/users/me/password")
+            .set("Cookie", pendingCookie())
+            .send({ ...body, confirmPassword: "outra-senha" });
+
+        expect(res.status).toBe(422);
+        expect(res.body.details).toContain("As senhas estão diferentes.");
+        expect(getUserWithPasswordById).not.toHaveBeenCalled();
+    });
+
+    it("responde 422 com os detalhes quando o body vem vazio", async () => {
+        const res = await request(app).patch("/api/users/me/password").set("Cookie", pendingCookie()).send({});
+
+        expect(res.status).toBe(422);
+        expect(res.body.details).toEqual(
+            expect.arrayContaining(["Insira a senha atual.", "Insira a nova senha.", "Confirme a nova senha."])
+        );
     });
 });

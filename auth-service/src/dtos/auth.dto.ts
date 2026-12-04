@@ -26,8 +26,9 @@ export interface ILoginBody {
 //Interface to check if the token is valid
 export interface IAuthRequest extends Request {
     user?: {
-        id: number;
-        role: Role
+        id: number,
+        role: Role,
+        mustChangePassword: boolean
     }
 }
 
@@ -35,4 +36,16 @@ export interface IAuthRequest extends Request {
 export interface IUpdateUserRole {
     id: number,
     role: Role,
+}
+
+//interface to check password change
+export interface IPasswordChange {
+    currentPassword: string,
+    password: string,
+    confirmPassword: string,
+}
+
+export interface IUpdateUserPasswordRepository {
+    hashedPassword: string,
+    userId: number
 }

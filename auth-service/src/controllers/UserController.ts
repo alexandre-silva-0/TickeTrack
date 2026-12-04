@@ -16,10 +16,11 @@ import {publishMessage} from "../config/rabbitmq.js";
 
 //services
 import {authenticate} from "../services/AuthService.js";
-import {createNewUser, updateRole} from "../services/UserService.js";
+import {changePassword, createNewUser, updateRole} from "../services/UserService.js";
 
 //errors
 import {AppError} from "../errors/AppError.js";
+import {generateToken} from "../utils/jwt.js";
 
 export async function createUserByAdmin(req: Request<{}, {}, ICreateUserBody>, res: Response) {
     const {user} = await createNewUser(req.body)
@@ -78,4 +79,19 @@ export async function syncAllUsers(_req: Request, res: Response) {
     }
 
     sendSuccess(res, {msg: "Usuários sincronizados."})
+}
+
+export async function changeUserPassword(req: IAuthRequest, res: Response) {
+    const {currentPassword, password, confirmPassword} = req.body
+
+    const user = req.user
+
+    const data = {currentPassword, password, confirmPassword}
+
+    await changePassword(data, req.user!.id)
+
+    createCookie(res, generateToken(user!.id, user!.role, false))
+
+    sendSuccess(res, {msg: "Senha atualizada com sucesso."})
+
 }
