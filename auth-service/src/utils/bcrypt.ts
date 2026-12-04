@@ -1,12 +1,10 @@
-import { genSaltSync, hashSync, compareSync } from "bcrypt-ts";
+import {genSaltSync, hash, compare} from "bcrypt-ts";
 
 export const createHashedPassword = (rawPassword: string) => {
     const salt = genSaltSync(10)
-    const hashedPassword = hashSync(rawPassword, salt)
-
-    return hashedPassword
+    return hash(rawPassword, salt)
 }
 
 export const checkPassword = (uncheckedPassword: string, password: string) => {
-    return compareSync(uncheckedPassword, password)
+    return compare(uncheckedPassword, password)
 }
