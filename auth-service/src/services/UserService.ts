@@ -3,17 +3,7 @@ import {AppError} from "../errors/AppError.js"
 import {createUser, getUserByEmail, getUserById, updateUserRole} from "../repositories/UserRepository.js"
 import {createHashedPassword} from "../utils/bcrypt.js"
 import {publishMessage} from "../config/rabbitmq.js"
-import {User} from "../models/User.js"
-
-// O que pode sair do serviço sobre um usuário. Nunca o hash da senha.
-function toPublicUser(user: User) {
-    return {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role
-    }
-}
+import {toPublicUser} from "../mappers/userMapper.js";
 
 export async function createNewUser(data: ICreateUserBody) {
     const {name, email, password, role} = data
@@ -23,7 +13,7 @@ export async function createNewUser(data: ICreateUserBody) {
         throw new AppError("E-mail já cadastrado.", 409)
     }
 
-    const hashedPassword = createHashedPassword(password)
+    const hashedPassword = await createHashedPassword(password)
 
     const createdUser = await createUser({
         name,

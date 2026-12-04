@@ -2,7 +2,6 @@ import {
     Table,
     Column,
     Model,
-    HasMany,
     DataType,
     AllowNull,
     Unique,
