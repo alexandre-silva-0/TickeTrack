@@ -18,8 +18,8 @@ export async function authenticate(email: string, password: string) {
     const isValidPassword = await checkPassword(password, user.hashedPassword)
     if (!isValidPassword) return null
 
-    const token = generateToken(user.id, user.role)
+    const token = generateToken(user.id, user.role, user.mustChangePassword)
 
-    return {user: toPublicUser(user), token}
+    return {user: {...toPublicUser(user), mustChangePassword: user.mustChangePassword}, token}
 }
 

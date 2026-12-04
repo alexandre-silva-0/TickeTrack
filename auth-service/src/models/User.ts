@@ -7,7 +7,7 @@ import {
     Unique,
     PrimaryKey,
     AutoIncrement,
-    IsEmail
+    IsEmail, Default
 } from 'sequelize-typescript'
 
 export const ROLES = ['agent', 'customer', 'supervisor', 'admin'] as const
@@ -41,4 +41,9 @@ export class User extends Model {
     @AllowNull(false)
     @Column(DataType.STRING)
     declare hashedPassword: string
+
+    @AllowNull(false)
+    @Default(true)
+    @Column(DataType.BOOLEAN)
+    declare mustChangePassword: boolean
 }

@@ -1,9 +1,16 @@
 import { describe, beforeEach, it, vi, expect } from "vitest";
-import { createUser, getUserByEmail, getUserById, updateUserRole } from "../../../repositories/UserRepository.js";
+import {
+    createUser,
+    getUserByEmail,
+    getUserById,
+    updateUserRole,
+    getUserWithPasswordById,
+    updateUserPassword,
+} from "../../../repositories/UserRepository.js";
 import type { User } from "../../../models/User.js";
-import { createNewUser, updateRole } from "../../../services/UserService.js";
+import { createNewUser, updateRole, changePassword } from "../../../services/UserService.js";
 import type { ICreateUserBody } from "../../../dtos/auth.dto.js";
-import { createHashedPassword } from "../../../utils/bcrypt.js";
+import { createHashedPassword, checkPassword } from "../../../utils/bcrypt.js";
 import { publishMessage } from "../../../config/rabbitmq.js";
 
 // Dependências do UserService substituídas por mocks: nada de banco, bcrypt ou RabbitMQ de verdade
@@ -11,13 +18,14 @@ vi.mock("../../../repositories/UserRepository.js")
 vi.mock("../../../utils/bcrypt.js")
 vi.mock("../../../config/rabbitmq.js")
 
-// Usuário como o banco devolve (com o hash)
+// Usuário como o banco devolve (com o hash). Recém-criado, nasce com a troca de senha pendente.
 const fakeUser = {
     id: 1,
     name: 'nome do usuario da silva',
     email: "usuario@email.com",
     role: 'agent',
-    hashedPassword: 'hash-da-senha'
+    hashedPassword: 'hash-da-senha',
+    mustChangePassword: true
 } as unknown as User
 
 // Dados de entrada da criação, como chegam do controller
@@ -28,7 +36,8 @@ const newFakeUser: ICreateUserBody = {
     role: 'agent',
 }
 
-// O que pode sair do service: sem o hash
+// O que pode sair do service e vai no evento user_created: sem o hash e sem o mustChangePassword,
+// que só interessa ao próprio auth-service (contrato documentado no README)
 const publicUser = {
     id: 1,
     name: 'nome do usuario da silva',
@@ -45,7 +54,7 @@ describe("createNewUser", () => {
     // Cenário de sucesso, usado por vários testes abaixo
     function arrangeSuccessfulCreation() {
         vi.mocked(getUserByEmail).mockResolvedValue(null);
-        vi.mocked(createHashedPassword).mockReturnValue('hash-da-senha');
+        vi.mocked(createHashedPassword).mockResolvedValue('hash-da-senha');
         vi.mocked(createUser).mockResolvedValue(fakeUser);
     }
 
@@ -105,7 +114,7 @@ describe("createNewUser", () => {
 
     it("não publica evento quando o banco falha ao criar o usuário", async () => {
         vi.mocked(getUserByEmail).mockResolvedValue(null);
-        vi.mocked(createHashedPassword).mockReturnValue('hash-da-senha');
+        vi.mocked(createHashedPassword).mockResolvedValue('hash-da-senha');
         vi.mocked(createUser).mockRejectedValue(new Error("Banco indisponível"));
 
         await expect(createNewUser(newFakeUser)).rejects.toThrow("Banco indisponível");
@@ -173,6 +182,67 @@ describe("updateRole", () => {
 
         await expect(updateRole({ id: 1, role: 'agent' }, requesterId)).rejects.toThrow("Banco indisponível");
         expect(publishMessage).not.toHaveBeenCalled();
+    });
+
+})
+
+describe("changePassword", () => {
+
+    // Como o getUserWithPasswordById devolve: com o hash
+    const storedUser = {
+        id: 5,
+        name: 'nome do usuario da silva',
+        email: "usuario@email.com",
+        role: 'agent',
+        hashedPassword: 'hash-da-senha-temporaria',
+        mustChangePassword: true
+    } as unknown as User
+
+    const data = {
+        currentPassword: 'senha-temporaria',
+        password: 'senha-nova',
+        confirmPassword: 'senha-nova',
+    }
+
+    it("lança AppError 401 quando o usuário do token não existe mais", async () => {
+        vi.mocked(getUserWithPasswordById).mockResolvedValue(null);
+
+        await expect(changePassword(data, 5)).rejects.toMatchObject({ statusCode: 401 });
+        expect(updateUserPassword).not.toHaveBeenCalled();
+    });
+
+    it("lança AppError 422 quando a senha atual está errada", async () => {
+        vi.mocked(getUserWithPasswordById).mockResolvedValue(storedUser);
+        vi.mocked(checkPassword).mockResolvedValue(false);
+
+        await expect(changePassword(data, 5)).rejects.toMatchObject({
+            statusCode: 422,
+            message: "A senha atual informada está incorreta.",
+        });
+        expect(createHashedPassword).not.toHaveBeenCalled();
+        expect(updateUserPassword).not.toHaveBeenCalled();
+    });
+
+    it("confere a senha atual contra o hash guardado", async () => {
+        vi.mocked(getUserWithPasswordById).mockResolvedValue(storedUser);
+        vi.mocked(checkPassword).mockResolvedValue(true);
+        vi.mocked(createHashedPassword).mockResolvedValue('hash-da-senha-nova');
+
+        await changePassword(data, 5);
+
+        expect(getUserWithPasswordById).toHaveBeenCalledWith(5);
+        expect(checkPassword).toHaveBeenCalledWith('senha-temporaria', 'hash-da-senha-temporaria');
+    });
+
+    it("grava o hash da senha nova, nunca a senha em texto", async () => {
+        vi.mocked(getUserWithPasswordById).mockResolvedValue(storedUser);
+        vi.mocked(checkPassword).mockResolvedValue(true);
+        vi.mocked(createHashedPassword).mockResolvedValue('hash-da-senha-nova');
+
+        await changePassword(data, 5);
+
+        expect(createHashedPassword).toHaveBeenCalledWith('senha-nova');
+        expect(updateUserPassword).toHaveBeenCalledWith({ hashedPassword: 'hash-da-senha-nova', userId: 5 });
     });
 
 })

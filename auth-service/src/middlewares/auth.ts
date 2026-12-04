@@ -24,12 +24,27 @@ export const checkToken = (req: IAuthRequest, res: Response, next: NextFunction)
 export const checkAuthorization = (req: IAuthRequest, res: Response, next: NextFunction) => {
 
     const user = req.user
+
     if (!user) {
         throw new AppError("Você não está autenticado. Faça login para continuar.", 401)
     }
 
-    if (user.role !== 'admin') {
+    if (user!.role !== 'admin') {
         throw new AppError("Você não tem permissão para concluir esta ação.", 403)
+    }
+
+    next()
+}
+
+export const checkChangePassword = (req: IAuthRequest, res: Response, next: NextFunction) => {
+    const user = req.user
+
+    if (!user) {
+        throw new AppError("Você não está autenticado. Faça login para continuar.", 401)
+    }
+
+    if (user.mustChangePassword) {
+        throw new AppError("Você deve trocar sua senha antes de continuar.", 403)
     }
 
     next()
