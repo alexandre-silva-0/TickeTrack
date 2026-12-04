@@ -2,7 +2,6 @@ import {NextFunction, Response} from "express"
 import {IAuthRequest} from "../dtos/auth.dto.js"
 import {AppError} from "../errors/AppError.js"
 import {AUTH_COOKIE_NAME} from "../utils/cookie.js"
-import {Role} from "../models/User.js";
 import {verifyToken} from "../utils/jwt.js";
 
 export const checkToken = (req: IAuthRequest, res: Response, next: NextFunction) => {
