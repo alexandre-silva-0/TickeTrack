@@ -11,9 +11,6 @@ import {getUserById, getAllUsers} from "../repositories/UserRepository.js";
 //interfaces
 import {IAuthRequest, ICreateUserBody, ILoginBody} from "../dtos/auth.dto.js";
 
-//RabbitMQ
-import {publishMessage} from "../config/rabbitmq.js";
-
 //services
 import {authenticate} from "../services/AuthService.js";
 import {changePassword, createNewUser, updateRole} from "../services/UserService.js";

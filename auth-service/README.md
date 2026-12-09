@@ -85,12 +85,23 @@ ALTER TABLE user ADD COLUMN mustChangePassword BOOLEAN NOT NULL DEFAULT false;
 
 O `DEFAULT false` faz com que os usuários que já existiam não sejam obrigados a trocar a senha. Os criados depois disso recebem `true` pelo model.
 
+### Sincronizar usuários com os outros serviços
+
+Os outros serviços mantêm uma cópia dos usuários a partir do evento `user_created`. Se essa cópia se perder, por exemplo depois de recriar o banco do ticket-service, republique todos os usuários:
+
+```bash
+npm run sync:users
+```
+
+O script publica um `user_created` para cada usuário do banco, no mesmo formato da criação, e encerra com código 1 se algo falhar. Ele não fica exposto na API: é uma operação de manutenção, rodada por quem tem acesso ao servidor.
+
 ### Scripts
 
 | Comando | O que faz |
 |---|---|
 | `npm start` | Sobe o serviço em modo watch |
 | `npm run seed:admin` | Cria o primeiro admin |
+| `npm run sync:users` | Republica um `user_created` para cada usuário do banco |
 | `npm test` | Roda os testes em modo watch |
 | `npm run test:run` | Roda os testes uma vez |
 
@@ -136,7 +147,6 @@ Enquanto esse campo estiver `true`, o usuário consegue fazer login, mas todas a
 | `GET` | `/api/users` | Admin | Lista os usuários |
 | `POST` | `/api/users` | Admin | Cria um usuário |
 | `PATCH` | `/api/users/:id/role` | Admin | Altera o papel de um usuário |
-| `POST` | `/api/users/sync` | Admin | Republica todos os usuários no RabbitMQ |
 
 ### `POST /api/auth/login`
 
@@ -265,14 +275,6 @@ Um admin não pode alterar o próprio papel. Isso garante que o sistema nunca fi
 
 Erros: **401** não logado; **403** precisa trocar a senha antes, não é admin, ou está tentando alterar o próprio papel; **404** usuário não encontrado; **422** id ou papel inválido.
 
-### `POST /api/users/sync`
-
-Republica um `user_created` para cada usuário do banco. Serve para recuperar a cópia de usuários de outro serviço, por exemplo depois de recriar o banco dele.
-
-**200**: `{ "msg": "Usuários sincronizados." }`
-
-Erros: **401** não logado; **403** precisa trocar a senha antes, ou não é admin.
-
 ## Formato das respostas
 
 Sucesso:
@@ -307,7 +309,7 @@ O serviço publica mensagens JSON em filas duráveis do RabbitMQ:
 
 | Fila | Quando | Conteúdo |
 |---|---|---|
-| `user_created` | Um usuário é criado (pela API ou pelo seed), ou na rota de sincronização | `{ "id", "name", "email", "role" }` |
+| `user_created` | Um usuário é criado (pela API ou pelo seed), ou pelo script `sync:users` | `{ "id", "name", "email", "role" }` |
 | `user_role_updated` | O papel de um usuário muda | `{ "id", "role" }` |
 
 O ticket-service consome a fila `user_created` para manter a própria tabela de usuários.
