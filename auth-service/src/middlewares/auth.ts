@@ -29,7 +29,7 @@ export const checkAuthorization = (req: IAuthRequest, res: Response, next: NextF
         throw new AppError("Você não está autenticado. Faça login para continuar.", 401)
     }
 
-    if (user!.role !== 'admin') {
+    if (user.role !== 'admin') {
         throw new AppError("Você não tem permissão para concluir esta ação.", 403)
     }
 

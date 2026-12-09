@@ -33,7 +33,6 @@ export const publishMessage = async (queueName: string, data: any): Promise<void
     }
 }
 
-// <-- NOVO: fecha canal e conexão (usado pelo seed; o servidor não precisa chamar)
 export const closeRabbitMQ = async (): Promise<void> => {
     await channel?.close()
     await connection?.close()
