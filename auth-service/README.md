@@ -130,11 +130,31 @@ As rotas de gestão de usuários são exclusivas do `admin`.
 
 Não existe cadastro público: o admin cria o usuário com uma senha temporária. Por isso todo usuário novo (inclusive o admin do seed) nasce com `mustChangePassword: true`.
 
-Enquanto esse campo estiver `true`, o usuário consegue fazer login, mas todas as rotas protegidas respondem **403** `"Você deve trocar sua senha antes de continuar."`, com exceção de `PATCH /api/users/me/password`. O fluxo é:
+Enquanto esse campo estiver `true`, o usuário consegue fazer login, mas todas as rotas protegidas respondem **403** `"Você deve trocar sua senha antes de continuar."`, com exceção de `PATCH /api/users/me/password`. O logout, que é público, também continua funcionando. O fluxo é:
 
 1. `POST /api/auth/login` com a senha temporária. A resposta traz `mustChangePassword: true`, que o front usa para mostrar a tela de troca.
 2. `PATCH /api/users/me/password` com a senha atual e a nova. O serviço grava a nova senha, marca `mustChangePassword: false` e devolve um cookie novo, já com o token atualizado.
 3. A partir daí as rotas funcionam normalmente, sem precisar logar de novo.
+
+O mesmo fluxo pelo terminal, com o `curl` guardando o cookie em `cookies.txt` (o serviço local precisa estar com `NODE_ENV=development`, senão o cookie sai marcado como `Secure` e não trafega em HTTP):
+
+```bash
+# 1. login com a senha temporária: a resposta traz "mustChangePassword": true
+curl -c cookies.txt -H "Content-Type: application/json" \
+  -d '{"email":"bruno@empresa.com","password":"senha-temporaria"}' \
+  http://localhost:3000/api/auth/login
+
+# antes da troca, as rotas protegidas respondem 403
+curl -b cookies.txt http://localhost:3000/api/users/me
+
+# 2. troca da senha: o cookie novo substitui o antigo em cookies.txt
+curl -b cookies.txt -c cookies.txt -X PATCH -H "Content-Type: application/json" \
+  -d '{"currentPassword":"senha-temporaria","password":"senha-nova","confirmPassword":"senha-nova"}' \
+  http://localhost:3000/api/users/me/password
+
+# 3. agora as rotas respondem normalmente
+curl -b cookies.txt http://localhost:3000/api/users/me
+```
 
 ## Endpoints
 
@@ -226,7 +246,7 @@ Validações:
 }
 ```
 
-Erros: **401** sem cookie ou com token inválido/expirado; **422** campos inválidos, senhas diferentes ou senha atual incorreta (`"A senha atual informada está incorreta."`).
+Erros: **401** sem cookie, com token inválido/expirado ou quando o usuário do token não existe mais; **422** campos inválidos, senhas diferentes, nova senha igual à atual ou senha atual incorreta (`"A senha atual informada está incorreta."`).
 
 ### `GET /api/users`
 
@@ -327,13 +347,14 @@ src/
 ├── controllers/      # leem a requisição e montam a resposta
 ├── services/         # regras de negócio
 ├── repositories/     # acesso ao banco
+├── mappers/          # conversão do model para o formato público (sem o hash)
 ├── models/           # model User e a lista de papéis (ROLES)
 ├── middlewares/      # autenticação, validação e tratamento de erros
 ├── validators/       # regras do express-validator
 ├── dtos/             # tipos de entrada e saída
 ├── errors/           # AppError
 ├── utils/            # JWT, cookie, bcrypt e respostas padronizadas
-├── scripts/          # seed do primeiro admin
+├── scripts/          # seed do primeiro admin e sincronização de usuários
 └── tests/            # testes unitários e de integração
 ```
 
