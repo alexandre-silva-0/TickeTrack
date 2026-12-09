@@ -73,6 +73,18 @@ npm run seed:admin -- --name "Admin" --email admin@ticketrack.local --password "
 
 O script é idempotente: se já existir um admin, ele não faz nada. O admin criado também gera o evento `user_created`, então os outros serviços o recebem normalmente.
 
+Como qualquer usuário novo, o admin do seed nasce com `mustChangePassword: true`: no primeiro login ele precisa trocar a senha antes de usar as outras rotas (veja [Troca de senha obrigatória](#troca-de-senha-obrigatória)).
+
+#### Banco criado antes da troca de senha obrigatória
+
+O `sequelize.sync()` cria tabelas que não existem, mas não altera as que já existem. Se o seu banco foi criado antes da coluna `mustChangePassword`, toda consulta ao usuário vai falhar com coluna desconhecida. Rode uma vez:
+
+```sql
+ALTER TABLE user ADD COLUMN mustChangePassword BOOLEAN NOT NULL DEFAULT false;
+```
+
+O `DEFAULT false` faz com que os usuários que já existiam não sejam obrigados a trocar a senha. Os criados depois disso recebem `true` pelo model.
+
 ### Scripts
 
 | Comando | O que faz |
@@ -90,7 +102,7 @@ O login devolve o token num cookie chamado `token`:
 - `sameSite: strict`
 - validade de 1 dia, igual à do JWT
 
-O JWT carrega `{ id, role }`. As rotas protegidas leem o token do cookie, então o cliente só precisa enviar os cookies junto com a requisição. Em `fetch`, isso é `credentials: 'include'`.
+O JWT carrega `{ id, role, mustChangePassword }`. As rotas protegidas leem o token do cookie, então o cliente só precisa enviar os cookies junto com a requisição. Em `fetch`, isso é `credentials: 'include'`.
 
 ### Papéis
 
@@ -103,6 +115,16 @@ O JWT carrega `{ id, role }`. As rotas protegidas leem o token do cookie, então
 
 As rotas de gestão de usuários são exclusivas do `admin`.
 
+### Troca de senha obrigatória
+
+Não existe cadastro público: o admin cria o usuário com uma senha temporária. Por isso todo usuário novo (inclusive o admin do seed) nasce com `mustChangePassword: true`.
+
+Enquanto esse campo estiver `true`, o usuário consegue fazer login, mas todas as rotas protegidas respondem **403** `"Você deve trocar sua senha antes de continuar."`, com exceção de `PATCH /api/users/me/password`. O fluxo é:
+
+1. `POST /api/auth/login` com a senha temporária. A resposta traz `mustChangePassword: true`, que o front usa para mostrar a tela de troca.
+2. `PATCH /api/users/me/password` com a senha atual e a nova. O serviço grava a nova senha, marca `mustChangePassword: false` e devolve um cookie novo, já com o token atualizado.
+3. A partir daí as rotas funcionam normalmente, sem precisar logar de novo.
+
 ## Endpoints
 
 | Método | Rota | Acesso | Descrição |
@@ -110,6 +132,7 @@ As rotas de gestão de usuários são exclusivas do `admin`.
 | `POST` | `/api/auth/login` | Público | Faz login e define o cookie |
 | `POST` | `/api/auth/logout` | Público | Apaga o cookie |
 | `GET` | `/api/users/me` | Logado | Dados do usuário logado |
+| `PATCH` | `/api/users/me/password` | Logado | Troca a senha do usuário logado |
 | `GET` | `/api/users` | Admin | Lista os usuários |
 | `POST` | `/api/users` | Admin | Cria um usuário |
 | `PATCH` | `/api/users/:id/role` | Admin | Altera o papel de um usuário |
@@ -129,9 +152,17 @@ As rotas de gestão de usuários são exclusivas do `admin`.
 ```json
 {
   "msg": "Login realizado com sucesso.",
-  "data": { "id": 1, "name": "Ana", "email": "ana@empresa.com", "role": "agent" }
+  "data": {
+    "id": 1,
+    "name": "Ana",
+    "email": "ana@empresa.com",
+    "role": "agent",
+    "mustChangePassword": false
+  }
 }
 ```
+
+Se `mustChangePassword` vier `true`, o próximo passo é trocar a senha (veja [Troca de senha obrigatória](#troca-de-senha-obrigatória)).
 
 Erros: **401** e-mail ou senha incorretos; **422** campos inválidos.
 
@@ -150,19 +181,48 @@ Erros: **401** e-mail ou senha incorretos; **422** campos inválidos.
     "name": "Ana",
     "email": "ana@empresa.com",
     "role": "agent",
+    "mustChangePassword": false,
     "createdAt": "2026-12-01T12:00:00.000Z",
     "updatedAt": "2026-12-01T12:00:00.000Z"
   }
 }
 ```
 
-Erros: **401** sem cookie ou com token inválido/expirado; **404** o usuário do token não existe mais.
+Erros: **401** sem cookie ou com token inválido/expirado; **403** precisa trocar a senha antes; **404** o usuário do token não existe mais.
+
+### `PATCH /api/users/me/password`
+
+Troca a senha do usuário logado. É a única rota protegida liberada enquanto `mustChangePassword` estiver `true`.
+
+```json
+{
+  "currentPassword": "senha-temporaria",
+  "password": "nova-senha",
+  "confirmPassword": "nova-senha"
+}
+```
+
+Validações:
+
+- `currentPassword`, `password` e `confirmPassword` são obrigatórios
+- `password` precisa ter no mínimo 6 caracteres e ser diferente de `currentPassword`
+- `confirmPassword` precisa ser igual a `password`
+
+**200** (e um cookie `token` novo, com `mustChangePassword: false`):
+
+```json
+{
+  "msg": "Senha atualizada com sucesso."
+}
+```
+
+Erros: **401** sem cookie ou com token inválido/expirado; **422** campos inválidos, senhas diferentes ou senha atual incorreta (`"A senha atual informada está incorreta."`).
 
 ### `GET /api/users`
 
 **200**: `{ "data": [ ...usuários ] }`, no mesmo formato do `/me`.
 
-Erros: **401** não logado; **403** não é admin.
+Erros: **401** não logado; **403** precisa trocar a senha antes, ou não é admin.
 
 ### `POST /api/users`
 
@@ -189,7 +249,7 @@ A senha precisa ter no mínimo 6 caracteres, e `role` precisa ser um dos [papéi
 
 Publica o evento `user_created`.
 
-Erros: **401** não logado; **403** não é admin; **409** e-mail já cadastrado; **422** campos inválidos ou senhas diferentes.
+Erros: **401** não logado; **403** precisa trocar a senha antes, ou não é admin; **409** e-mail já cadastrado; **422** campos inválidos ou senhas diferentes.
 
 ### `PATCH /api/users/:id/role`
 
@@ -203,7 +263,7 @@ Publica o evento `user_role_updated`.
 
 Um admin não pode alterar o próprio papel. Isso garante que o sistema nunca fique sem admin.
 
-Erros: **401** não logado; **403** não é admin, ou está tentando alterar o próprio papel; **404** usuário não encontrado; **422** id ou papel inválido.
+Erros: **401** não logado; **403** precisa trocar a senha antes, não é admin, ou está tentando alterar o próprio papel; **404** usuário não encontrado; **422** id ou papel inválido.
 
 ### `POST /api/users/sync`
 
@@ -211,7 +271,7 @@ Republica um `user_created` para cada usuário do banco. Serve para recuperar a 
 
 **200**: `{ "msg": "Usuários sincronizados." }`
 
-Erros: **401** não logado; **403** não é admin.
+Erros: **401** não logado; **403** precisa trocar a senha antes, ou não é admin.
 
 ## Formato das respostas
 
@@ -235,7 +295,7 @@ O campo `details` só aparece nos erros de validação (**422**), com uma mensag
 |---|---|
 | 400 | JSON mal formado no corpo da requisição |
 | 401 | Sem cookie, token inválido ou expirado, ou credenciais erradas no login |
-| 403 | O usuário não tem permissão para a ação |
+| 403 | O usuário não tem permissão para a ação, ou ainda precisa trocar a senha |
 | 404 | Rota inexistente ou recurso não encontrado |
 | 409 | Conflito, como e-mail já cadastrado |
 | 422 | Dados de entrada inválidos |
