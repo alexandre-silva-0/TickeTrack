@@ -66,21 +66,6 @@ export async function changeRole(req: IAuthRequest, res: Response) {
     sendSuccess(res, {msg: "Papel do usuário atualizado com sucesso."})
 }
 
-export async function syncAllUsers(_req: Request, res: Response) {
-    const users = await getAllUsers()
-
-    for (const user of users) {
-        await publishMessage('user_created', {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            role: user.role
-        })
-    }
-
-    sendSuccess(res, {msg: "Usuários sincronizados."})
-}
-
 export async function changeUserPassword(req: IAuthRequest, res: Response) {
     const {currentPassword, password, confirmPassword} = req.body
 

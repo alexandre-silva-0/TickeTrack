@@ -7,7 +7,6 @@ import {
     currentuser,
     allUsers,
     changeRole,
-    syncAllUsers,
     logout,
     changeUserPassword
 } from "../controllers/UserController.js";
@@ -27,6 +26,5 @@ router.get('/api/users', checkToken, checkChangePassword, checkAuthorization, al
 router.post('/api/users', checkToken, checkChangePassword, checkAuthorization, createUserValidation, validate, createUserByAdmin)
 router.patch('/api/users/:id/role', checkToken, checkChangePassword, checkAuthorization, changeRoleValidation, validate, changeRole)
 router.patch('/api/users/me/password', checkToken, changePasswordValidation, validate, changeUserPassword)
-router.post('/api/users/sync', checkToken, checkChangePassword, checkAuthorization, syncAllUsers)
 
 export default router

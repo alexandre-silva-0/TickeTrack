@@ -7,7 +7,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "start": "tsx watch src/index.ts",
-    "seed:admin": "tsx src/scripts/seedAdmin.ts"
+    "seed:admin": "tsx src/scripts/seedAdmin.ts",
+    "syncUsers": "tsx src/scripts/syncAllUsers.ts"
   },
   "keywords": [],
   "author": "",
