@@ -15,7 +15,9 @@ const startServer = async () => {
 
         await database
             .sync()
-        // .sync({force: true})
+            .then(() => {
+                console.log("Connection has been established successfully.")
+            })
 
         app.listen(process.env.PORT)
         console.log('Listening on port ', process.env.PORT)

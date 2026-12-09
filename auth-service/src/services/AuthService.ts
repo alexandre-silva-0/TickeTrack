@@ -8,9 +8,6 @@ import {getUserByEmail} from "../repositories/UserRepository.js"
 //mappers
 import {toPublicUser} from "../mappers/userMapper.js";
 
-// O que pode sair do serviço sobre um usuário. Nunca o hash da senha.
-
-
 export async function authenticate(email: string, password: string) {
     const user = await getUserByEmail(email)
     if (!user) return null
