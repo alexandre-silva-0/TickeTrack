@@ -1,17 +1,17 @@
-import { Router } from "express";
+import {Router} from "express";
 
 //controller
-import { createTicket } from "../controllers/TicketsController.js";
+import {createTicket} from "../controllers/TicketsController.js";
 
 //helpers
-import { createTicketValidations } from "../helpers/tickets-validation.js";
-import { validate } from "../helpers/handle-validations.js";
-import { checkToken } from "../helpers/jwt-helper.js";
+import {createTicketValidations} from "../helpers/tickets-validation.js";
+import {validate} from "../helpers/handle-validations.js";
+import {checkToken} from "../helpers/jwt-helper.js";
 
-const router = Router()
-
-
-router.post('/api/tickets/', checkToken, createTicketValidations, validate, createTicket)
+const ticketsRouter = Router()
 
 
-export default router
+ticketsRouter.post('/api/tickets/', checkToken, createTicketValidations, validate, createTicket)
+
+
+export default ticketsRouter

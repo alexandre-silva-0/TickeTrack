@@ -1,10 +1,5 @@
 import 'dotenv/config'
-import express from 'express'
-import cookieParser from 'cookie-parser'
-
-//routes
-import ticketRouter from './routes/TicketsRoutes.js'
-import commentRouter from './routes/CommentRoutes.js'
+import {app} from "./app.js";
 
 //config
 import {connectRabbitMQ, consumeMessage} from './config/rabbitmq.js'
@@ -12,15 +7,6 @@ import database from './config/database.js'
 
 //repository
 import {registerNewUser} from './repositories/UserRepository.js'
-
-const app = express()
-
-app.use(express.json())
-app.use(cookieParser())
-
-//routes
-app.use(ticketRouter)
-app.use(commentRouter)
 
 const startServer = async () => {
     try {

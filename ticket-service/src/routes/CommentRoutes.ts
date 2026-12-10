@@ -7,8 +7,8 @@ import { createComment } from "../controllers/CommentController.js";
 import { createCommentValidations } from "../helpers/comments-validations.js";
 import { validate } from "../helpers/handle-validations.js";
 
-const router = Router()
+const commentsRouter = Router()
 
-router.post("/api/ticket/:id/comments/create", createCommentValidations, validate, createComment)
+commentsRouter.post("/api/ticket/:id/comments/create", createCommentValidations, validate, createComment)
 
-export default router
+export default commentsRouter
