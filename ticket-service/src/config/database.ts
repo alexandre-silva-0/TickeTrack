@@ -1,10 +1,7 @@
-import { Sequelize } from 'sequelize-typescript'
-import dotenv from 'dotenv'
-import { User } from '../models/User.js'
-import { Ticket } from '../models/Ticket.js'
-import { Comment } from '../models/Comment.js'
-
-dotenv.config()
+import {Sequelize} from 'sequelize-typescript'
+import {User} from '../models/User.js'
+import {Ticket} from '../models/Ticket.js'
+import {Comment} from '../models/Comment.js'
 
 const sequelize = new Sequelize({
     database: process.env.DB_NAME!,
