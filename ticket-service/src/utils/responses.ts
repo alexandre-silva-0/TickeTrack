@@ -6,12 +6,6 @@ interface ISuccessOptions<T> {
     msg?: string
 }
 
-interface IFailureOptions<T> {
-    status?: number
-    data?: T
-    error?: string
-}
-
 interface ErrorBody {
     error: string
     details?: string[]

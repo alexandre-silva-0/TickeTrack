@@ -12,7 +12,6 @@ const startServer = async () => {
     try {
         await connectRabbitMQ()
         consumeMessage('user_created', async (data) => {
-            console.log(data)
             await registerNewUser(data)
         })
 

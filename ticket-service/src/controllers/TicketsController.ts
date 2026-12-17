@@ -1,15 +1,15 @@
-import { Request, Response } from "express"
+import {Response} from "express"
 
 //interfaces
-import { IAuthRequest } from "../dtos/users.dto.js"
+import {IAuthRequest} from "../dtos/users.dto.js"
 
 
 //repository
-import { createNewTicket } from "../repositories/TicketRepository.js"
+import {createNewTicket} from "../repositories/TicketRepository.js"
 
 export async function createTicket(req: IAuthRequest, res: Response) {
 
-    const { title, description } = req.body
+    const {title, description} = req.body
 
     const ticket = {
         title, description, userId: req.user!.id
@@ -22,10 +22,9 @@ export async function createTicket(req: IAuthRequest, res: Response) {
             msg: `Seu ticket#${createdTicket.id} foi criado.`,
         })
 
-        console.log(createdTicket)
     } catch (error) {
         console.error("Não foi possível registrar seu ticket.", error)
-        res.status(500).json({ error: "Não foi possível registrar seu ticket." })
+        res.status(500).json({error: "Não foi possível registrar seu ticket."})
     }
 
 }

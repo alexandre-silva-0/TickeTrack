@@ -1,9 +1,7 @@
-import { body, param } from "express-validator";
+import {body, param} from "express-validator";
 
 //repositories
-import { getTicketByID } from "../repositories/TicketRepository.js";
-import { getUserById } from "../repositories/UserRepository.js";
-
+import {getTicketByID} from "../repositories/TicketRepository.js";
 
 export const createCommentValidations = [
     body('content')
