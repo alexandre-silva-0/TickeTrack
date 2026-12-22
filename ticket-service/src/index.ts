@@ -11,13 +11,12 @@ import {registerNewUser} from './repositories/UserRepository.js'
 const startServer = async () => {
     try {
         await connectRabbitMQ()
-        consumeMessage('user_created', async (data) => {
-            await registerNewUser(data)
-        })
 
         await database
             .sync()
-        // .sync({ force: true })
+
+        await consumeMessage('user_created', registerNewUser)
+
 
         app.listen(process.env.PORT)
         console.log("Listening on port", process.env.PORT)
